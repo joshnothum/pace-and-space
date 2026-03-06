@@ -1,0 +1,25 @@
+# Environment files
+.env
+.env.*
+!.env.example
+.venv/
+# Data directories
+data/raw/
+data/staging/
+data/processed/
+data/
+# Parquet / large data
+*.parquet
+*.feather
+*.arrow
+*.csv
+
+# Notebook outputs
+*.ipynb_checkpoints
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store

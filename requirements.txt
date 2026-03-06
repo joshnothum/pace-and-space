@@ -1,0 +1,28 @@
+# Core data processing
+pandas
+polars
+pyarrow
+duckdb
+
+# NBA data access
+nba_api
+
+# Azure storage (CourtOptix ingestion)
+azure-storage-blob
+
+# Environment management
+python-dotenv
+
+# Data validation
+pydantic
+
+# Math / analytics
+numpy
+
+# AI / ML
+torch
+openai
+anthropic
+
+# App layer (dashboard / exploration)
+streamlit

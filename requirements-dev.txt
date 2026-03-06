@@ -1,0 +1,9 @@
+# Testing
+pytest
+
+# Visualization (EDA / notebooks)
+matplotlib
+seaborn
+
+# Security tooling
+detect-secrets

@@ -1,0 +1,463 @@
+# AI_ARCHITECTURE.md
+# Pace and Space AI Architecture
+
+This document defines the AI layer for Pace and Space.
+
+The AI layer exists to interpret validated basketball data and produce useful analysis. It does not replace the deterministic analytics pipeline.
+
+---
+
+# 1. Purpose
+
+The AI layer helps convert processed Suns analytics into:
+
+- possession-level explanations
+- defensive breakdown summaries
+- analyst-friendly game insights
+- blog-ready written outputs
+- future play-pattern classification support
+
+The AI should always sit on top of structured project data.
+
+---
+
+# 2. AI Feature Roadmap
+
+## Phase 1 — MVP
+### Possession Intelligence
+
+Primary goal:
+Generate concise, basketball-literate explanations for a possession using processed possession metrics.
+
+Examples:
+- why a possession succeeded
+- why spacing broke down
+- how defensive pressure affected the outcome
+- whether the final shot quality aligned with the possession shape
+
+This is the first AI feature to build.
+
+## Phase 2 — Next Feature
+### Defensive Breakdown Detector
+
+Primary goal:
+Detect and explain likely defensive failures using derived tracking and event features.
+
+Examples:
+- late closeout
+- missed rotation
+- blown switch
+- failed help
+- overhelp leading to open weakside shot
+
+This should start rules-first or hybrid.
+
+## Phase 3+ — Stretch Goal
+### Court Pattern Recognition
+
+Primary goal:
+Classify offensive actions from tracking-derived features.
+
+Examples:
+- pick and roll
+- dribble handoff
+- flare screen
+- Spain pick and roll
+- ghost screen
+
+This should wait until the underlying pipelines are stable.
+
+---
+
+# 3. Design Principles
+
+## 3.1 Data First
+AI should consume validated structured inputs, not raw full-game tracking blobs.
+
+## 3.2 Local First
+Prefer local LLM use when practical for privacy, cost control, and iteration speed.
+
+## 3.3 Provider Agnostic
+The project should support multiple AI providers behind a small adapter layer.
+
+## 3.4 Compact Inputs
+Prompts should use summarized possession/event records, not giant raw payloads.
+
+## 3.5 Traceable Outputs
+AI output should be explainable in terms of actual metrics or event features.
+
+## 3.6 Honest Uncertainty
+If a conclusion is heuristic, that should be explicit.
+
+---
+
+# 4. Recommended Architecture
+
+## Core Pipeline
+
+```text
+Raw Data
+→ Ingestion / Validation
+→ Normalization
+→ Derived Metrics
+→ Possession / Event Records
+→ AI Interpretation Layer
+→ Dashboard / Reports / Blog Outputs
+```
+
+AI should sit after the deterministic analytics stages.
+
+---
+
+# 5. Module Layout
+
+Recommended structure:
+
+```text
+src/
+├── ai/
+│   ├── provider.py
+│   ├── prompts.py
+│   ├── schemas.py
+│   ├── possession_explainer.py
+│   ├── defensive_breakdown_detector.py
+│   ├── game_report_generator.py
+│   └── pattern_classifier.py
+```
+
+## Module Responsibilities
+
+### `provider.py`
+Defines provider abstraction and client routing.
+
+Responsibilities:
+- select provider based on config
+- standardize calls to Ollama / Claude / OpenAI
+- normalize output shape
+
+### `prompts.py`
+Stores reusable prompt templates.
+
+Responsibilities:
+- possession explanation prompt
+- defensive breakdown interpretation prompt
+- game summary prompt
+- future classification prompts
+
+### `schemas.py`
+Defines AI input/output validation structures.
+
+Responsibilities:
+- possession explanation input/output schemas
+- defensive breakdown input/output schemas
+- generation request models
+
+### `possession_explainer.py`
+Implements Phase 1 possession intelligence.
+
+Responsibilities:
+- accept processed possession records
+- prepare compact model input
+- call provider
+- validate and return structured explanation
+
+### `defensive_breakdown_detector.py`
+Implements Phase 2 defensive breakdown logic.
+
+Responsibilities:
+- detect breakdown candidates from rule-based thresholds
+- optionally send structured candidates to AI for explanation
+- return labeled breakdown output
+
+### `game_report_generator.py`
+Optional reporting layer built after possession explanations work well.
+
+Responsibilities:
+- aggregate possession explanations
+- summarize team-level trends
+- create blog-ready game recaps
+
+### `pattern_classifier.py`
+Future experimental offensive action classification.
+
+Responsibilities:
+- classify play patterns from structured tracking features
+- report confidence
+- remain explicitly experimental
+
+---
+
+# 6. Provider Strategy
+
+## Supported Providers
+
+### Local
+- Ollama
+- LLaMA-family models
+
+Use for:
+- privacy-first development
+- cheaper iteration
+- local possession explanation experiments
+
+### Cloud
+- Claude API
+- OpenAI API
+
+Use for:
+- stronger writing quality
+- more reliable structured generation
+- comparison testing
+
+## Provider Selection Rule
+
+All provider calls should be routed through a single interface so the rest of the app does not depend on vendor-specific SDK logic.
+
+Example config values:
+- `ollama`
+- `claude`
+- `openai`
+
+---
+
+# 7. Configuration
+
+Suggested environment variables:
+
+```dotenv
+AI_PROVIDER=ollama
+AI_MODEL=llama3
+OLLAMA_BASE_URL=http://localhost:11434
+
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-5
+
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=claude-sonnet-4-5
+```
+
+Note:
+- Keep secrets out of source control.
+- Use `.env` locally and `.env.example` in the repo.
+
+---
+
+# 8. Phase 1: Possession Intelligence
+
+## Goal
+
+Take structured possession metrics and generate a short explanation of what happened.
+
+## Input
+
+Preferred input:
+- `PossessionExplanationInput`
+
+See `SCHEMA.md` for exact structure.
+
+## Output
+
+Preferred output:
+- `PossessionExplanationOutput`
+
+## Example Use Cases
+
+- dashboard possession detail panel
+- article support text
+- game recap generation
+- analyst review workflow
+
+## Prompt Strategy
+
+The prompt should instruct the model to:
+
+- explain what happened in basketball terms
+- stay grounded in the provided metrics
+- avoid unsupported speculation
+- keep the tone analytical
+- mention uncertainty when evidence is limited
+
+## Example Output Style
+
+Good:
+- "Phoenix created decent early spacing, but second-side pressure and a strong contest forced a low-quality late-clock attempt."
+
+Bad:
+- "The defense totally panicked the offense and blew up the play."
+
+---
+
+# 9. Phase 2: Defensive Breakdown Detector
+
+## Goal
+
+Identify likely defensive breakdowns from measurable conditions, then optionally use AI to explain them.
+
+## Recommended Approach
+
+### Step 1
+Use deterministic rules to flag candidate sequences.
+
+### Step 2
+Package the candidate features into a structured input.
+
+### Step 3
+Use AI to generate a concise basketball explanation.
+
+## Example Rule Signals
+
+- high closeout distance + made perimeter shot
+- delayed helper arrival
+- rotation count exceeds threshold but contest remains weak
+- switch expected but mismatch persists with no recovery
+- overhelp creates open weakside shooter
+
+## Important Constraint
+
+The detector should not rely entirely on an LLM to discover the event from scratch. The rules engine should identify candidate failures first.
+
+---
+
+# 10. Phase 3+: Court Pattern Recognition
+
+## Goal
+
+Classify offensive actions from tracking-derived features.
+
+## Status
+
+Future / experimental.
+
+## Why It Is Delayed
+
+This is a harder problem and depends on:
+- reliable tracking ingestion
+- stable possession segmentation
+- good event labeling
+- validated feature engineering
+- likely labeled training data
+
+## Future Methods
+
+- rules-based sequence classification
+- classical ML on engineered features
+- neural sequence models
+- hybrid classification + LLM explanation
+
+---
+
+# 11. Prompting Standards
+
+All prompts should:
+
+- be explicit about role and task
+- state the available evidence
+- forbid unsupported causal claims
+- request concise basketball language
+- prefer structured output when possible
+
+Avoid:
+- vague prompts
+- hype language
+- requests for emotional or fan-style tone
+- open-ended speculation
+
+---
+
+# 12. Validation Standards
+
+Every AI output should be checked for:
+
+- required fields present
+- valid JSON when structured output is expected
+- possession ID / game ID preserved
+- summary length within bounds
+- unsupported or invented claims
+
+If validation fails:
+- return a clear error
+- store the raw provider response only in controlled debug mode
+- do not silently pass malformed output downstream
+
+---
+
+# 13. Logging and Privacy
+
+- Do not log large prompts by default.
+- Do not log raw tracking blobs.
+- Log:
+  - provider
+  - model
+  - possession ID
+  - latency
+  - validation pass/fail
+- Keep cloud prompts compact.
+- Never send secrets or irrelevant local content.
+
+---
+
+# 14. Testing Strategy
+
+## Unit Tests
+Test:
+- schema validation
+- prompt assembly
+- provider abstraction
+- structured output parsing
+
+## Integration Tests
+Test:
+- possession explanation end-to-end with mocked provider calls
+- defensive breakdown detection on small sample records
+
+## Fixtures
+Use tiny synthetic or redacted sample inputs.
+Do not depend on live model providers in automated tests.
+
+---
+
+# 15. MVP Recommendation
+
+Build this first:
+
+## `src/ai/possession_explainer.py`
+
+It should:
+
+1. accept a possession-level metrics object
+2. validate it
+3. generate a compact prompt
+4. call the configured provider
+5. validate the returned structure
+6. return a clean explanation object
+
+This is the fastest path to a real AI feature that makes the whole project feel smarter.
+
+---
+
+# 16. Non-Goals for Now
+
+Do not build these yet:
+
+- full-game raw tracking prompt dumps
+- autonomous basketball strategy generation
+- player scouting from thin data
+- fake certainty around play-call identification
+- giant agentic workflows with no deterministic backbone
+
+The AI needs to stay disciplined or it becomes noise.
+
+---
+
+# 17. Summary
+
+Pace and Space should use AI to interpret basketball data, not to replace the data pipeline.
+
+Feature order:
+
+1. Possession Intelligence
+2. Defensive Breakdown Detector
+3. Game-level summary generation
+4. Court Pattern Recognition
+
+That sequence is practical, portfolio-worthy, and technically honest.
